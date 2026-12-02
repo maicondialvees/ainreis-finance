@@ -1,9 +1,27 @@
 <?php
 $userName = $_SESSION['user_name'] ?? 'Usuário';
 $firstName = explode(' ', trim($userName))[0];
-$incomeTotal = $summary['income'] ?? 0;
-$expenseTotal = $summary['expense'] ?? 0;
-$balanceTotal = $summary['balance'] ?? 0;
+$incomeTotal = (float)($summary['income'] ?? 0);
+$expenseTotal = (float)($summary['expense'] ?? 0);
+$balanceTotal = (float)($summary['balance'] ?? 0);
+
+// Diferencial 1: Meta dos 10% para Investimento / Reserva
+$investTarget = $incomeTotal * 0.10;
+$investCovered = $balanceTotal >= $investTarget && $incomeTotal > 0;
+
+// Diferencial 2: Score de Saúde Financeira (0 a 100)
+$healthScore = 75;
+if ($incomeTotal > 0) {
+    $savingsRate = max(0, ($balanceTotal / $incomeTotal) * 100);
+    $nonEssRatio = $totalExpense > 0 ? ($nonEssentialExpense / $totalExpense) * 100 : 0;
+    $healthScore = (int) min(100, max(15, round(50 + ($savingsRate * 1.2) - ($nonEssRatio * 0.4))));
+} elseif ($totalExpense > 0) {
+    $nonEssRatio = ($nonEssentialExpense / $totalExpense) * 100;
+    $healthScore = (int) min(90, max(20, round(80 - ($nonEssRatio * 0.5))));
+}
+
+$scoreLabel = $healthScore >= 80 ? 'Excelente' : ($healthScore >= 55 ? 'Equilibrado' : 'Atenção');
+$scoreColor = $healthScore >= 80 ? 'var(--accent-emerald)' : ($healthScore >= 55 ? 'var(--accent-blue)' : 'var(--accent-amber)');
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -31,6 +49,7 @@ $balanceTotal = $summary['balance'] ?? 0;
             --accent-emerald: #10b981;
             --accent-red: #ef4444;
             --accent-amber: #f59e0b;
+            --accent-purple: #8b5cf6;
         }
 
         * {
@@ -62,7 +81,7 @@ $balanceTotal = $summary['balance'] ?? 0;
             margin: 0 auto;
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 18px;
         }
 
         /* --- HEADER MOBILE-FIRST --- */
@@ -71,7 +90,7 @@ $balanceTotal = $summary['balance'] ?? 0;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding-bottom: 16px;
+            padding-bottom: 14px;
             border-bottom: 1px solid var(--border-color);
         }
 
@@ -97,12 +116,6 @@ $balanceTotal = $summary['balance'] ?? 0;
             min-width: 0;
         }
 
-        .brand-name-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
         .brand-name-row h1 {
             font-size: 1.15rem;
             font-weight: 700;
@@ -123,7 +136,6 @@ $balanceTotal = $summary['balance'] ?? 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
             min-height: 38px;
             padding: 0 14px;
             background: rgba(239, 68, 68, 0.1);
@@ -189,6 +201,7 @@ $balanceTotal = $summary['balance'] ?? 0;
             display: flex;
             flex-direction: column;
             gap: 6px;
+            min-width: 0;
         }
 
         .summary-card.highlight-balance {
@@ -201,13 +214,10 @@ $balanceTotal = $summary['balance'] ?? 0;
             font-size: 0.78rem;
             color: var(--text-secondary);
             font-weight: 500;
-            display: flex;
-            align-items: center;
-            gap: 6px;
         }
 
         .summary-value {
-            font-size: 1.25rem;
+            font-size: 1.2rem;
             font-weight: 700;
             letter-spacing: -0.02em;
             word-break: break-word;
@@ -220,6 +230,66 @@ $balanceTotal = $summary['balance'] ?? 0;
         .text-income { color: var(--accent-emerald); }
         .text-expense { color: var(--accent-red); }
         .text-balance { color: var(--accent-blue); }
+
+        /* --- INSIGHTS DIFERENCIAIS (REGRA 10% + SCORE) --- */
+        .insights-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .insight-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .insight-card.invest-card {
+            background: linear-gradient(145deg, rgba(16, 185, 129, 0.08), rgba(18, 18, 21, 0.98));
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+
+        .insight-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .insight-badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-emerald);
+        }
+
+        .score-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .insight-amount {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .insight-desc {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
 
         /* --- CARDS GERAIS --- */
         .card {
@@ -319,23 +389,34 @@ $balanceTotal = $summary['balance'] ?? 0;
             position: relative;
         }
 
-        /* --- FORMULÁRIO MOBILE-FIRST --- */
-        .form-grid {
+        /* --- FORMULÁRIO MOBILE-FIRST E DESKTOP CORRIGIDO --- */
+        .form-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .form-line-primary {
             display: grid;
             grid-template-columns: 1fr;
             gap: 14px;
         }
 
-        .form-row-2 {
+        .form-line-secondary {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 12px;
+        }
+
+        .form-line-secondary .date-group {
+            grid-column: 1 / -1;
         }
 
         .input-group {
             display: flex;
             flex-direction: column;
             gap: 6px;
+            min-width: 0;
         }
 
         label {
@@ -344,10 +425,16 @@ $balanceTotal = $summary['balance'] ?? 0;
             font-weight: 500;
         }
 
-        input, select {
+        input[type="text"],
+        input[type="date"],
+        select {
+            display: block;
             width: 100%;
+            min-width: 0;
+            max-width: 100%;
+            height: 48px;
             min-height: 48px;
-            padding: 12px 14px;
+            padding: 0 14px;
             background-color: var(--bg-elevated);
             border: 1px solid var(--border-color);
             border-radius: 12px;
@@ -356,6 +443,19 @@ $balanceTotal = $summary['balance'] ?? 0;
             font-family: inherit;
             outline: none;
             transition: border-color 0.2s, box-shadow 0.2s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        select {
+            padding-right: 36px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        input[type="date"] {
+            color-scheme: dark;
         }
 
         input:focus, select:focus {
@@ -373,7 +473,7 @@ $balanceTotal = $summary['balance'] ?? 0;
         .btn-primary {
             width: 100%;
             min-height: 48px;
-            padding: 12px 20px;
+            padding: 12px 22px;
             background: linear-gradient(135deg, var(--accent-blue), var(--accent-blue-dark));
             color: #ffffff !important;
             -webkit-text-fill-color: #ffffff !important;
@@ -684,6 +784,11 @@ $balanceTotal = $summary['balance'] ?? 0;
                 font-size: 1.45rem;
             }
 
+            .insights-grid {
+                grid-template-columns: 1.2fr 1fr;
+                gap: 16px;
+            }
+
             .card {
                 padding: 24px;
             }
@@ -693,8 +798,19 @@ $balanceTotal = $summary['balance'] ?? 0;
                 justify-content: space-between;
             }
 
-            .form-grid {
-                grid-template-columns: 2fr 1fr 1fr;
+            /* Grid limpo de 2 linhas no PC (sem cortar nenhum campo) */
+            .form-line-primary {
+                grid-template-columns: 2.5fr 1fr;
+                gap: 16px;
+            }
+
+            .form-line-secondary {
+                grid-template-columns: 1fr 1.4fr 1fr;
+                gap: 16px;
+            }
+
+            .form-line-secondary .date-group {
+                grid-column: auto;
             }
 
             .form-actions {
@@ -704,7 +820,7 @@ $balanceTotal = $summary['balance'] ?? 0;
 
             .btn-primary, .btn-cancel {
                 width: auto;
-                min-width: 160px;
+                min-width: 170px;
             }
 
             .transaction-item {
@@ -791,6 +907,43 @@ $balanceTotal = $summary['balance'] ?? 0;
             </div>
         </section>
 
+        <!-- Diferenciais Inteligentes: Regra dos 10% + Score de Saúde -->
+        <section class="insights-grid" aria-label="Inteligência Financeira">
+            <div class="insight-card invest-card">
+                <div class="insight-top">
+                    <span class="insight-badge">Meta 10% Investimento</span>
+                    <span style="font-size: 0.75rem; color: var(--accent-emerald); font-weight: 600;">
+                        <?= $incomeTotal > 0 ? ($investCovered ? 'Saldo disponível' : 'Ajustar gastos') : 'Aguardando receita' ?>
+                    </span>
+                </div>
+                <div class="insight-amount">
+                    R$ <?= number_format($investTarget, 2, ',', '.') ?>
+                </div>
+                <p class="insight-desc">
+                    <?php if ($incomeTotal > 0): ?>
+                        Recomendação: separe <strong>10% das suas entradas</strong> (R$ <?= number_format($investTarget, 2, ',', '.') ?>) para reserva de emergência ou investimentos.
+                    <?php else: ?>
+                        Registre suas receitas do período para calcularmos automaticamente quanto separar para investir.
+                    <?php endif; ?>
+                </p>
+            </div>
+
+            <div class="insight-card">
+                <div class="insight-top">
+                    <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Saúde Financeira</span>
+                    <span class="score-pill" style="color: <?= $scoreColor ?>;">
+                        <?= $healthScore ?>/100 • <?= $scoreLabel ?>
+                    </span>
+                </div>
+                <div class="bar-container">
+                    <div style="width: <?= $healthScore ?>%; height: 100%; background: <?= $scoreColor ?>; transition: width 0.6s ease;"></div>
+                </div>
+                <p class="insight-desc">
+                    Calculado com base no equilíbrio entre suas receitas, contas essenciais e gastos revisáveis.
+                </p>
+            </div>
+        </section>
+
         <!-- Raio-X dos Gastos -->
         <?php if (($totalExpense ?? 0) > 0): ?>
         <section class="card" aria-label="Raio-X dos gastos">
@@ -843,20 +996,24 @@ $balanceTotal = $summary['balance'] ?? 0;
                     <input type="hidden" name="update" value="1">
                 <?php endif; ?>
 
-                <div class="form-grid">
-                    <div class="input-group">
-                        <label for="field-description">Descrição / Empresa</label>
-                        <input type="text" id="field-description" name="description" placeholder="Ex: Neoenergia, Internet, Cartão" required 
-                               value="<?= $editingTransaction ? htmlspecialchars($editingTransaction->description) : '' ?>">
-                    </div>
-                    
-                    <div class="form-row-2">
+                <div class="form-layout">
+                    <!-- Linha 1: Descrição e Valor -->
+                    <div class="form-line-primary">
+                        <div class="input-group">
+                            <label for="field-description">Descrição / Empresa</label>
+                            <input type="text" id="field-description" name="description" placeholder="Ex: Neoenergia, Internet, Salário" required 
+                                   value="<?= $editingTransaction ? htmlspecialchars($editingTransaction->description) : '' ?>">
+                        </div>
+
                         <div class="input-group">
                             <label for="field-amount">Valor (R$)</label>
                             <input type="text" id="field-amount" name="amount" inputmode="decimal" placeholder="0,00" required 
                                    value="<?= $editingTransaction ? number_format($editingTransaction->amount, 2, ',', '') : '' ?>">
                         </div>
+                    </div>
 
+                    <!-- Linha 2: Tipo, Categoria e Data -->
+                    <div class="form-line-secondary">
                         <div class="input-group">
                             <label for="field-type">Tipo</label>
                             <select id="field-type" name="type" required>
@@ -864,9 +1021,7 @@ $balanceTotal = $summary['balance'] ?? 0;
                                 <option value="income" <?= $editingTransaction && $editingTransaction->type === 'income' ? 'selected' : '' ?>>Receita</option>
                             </select>
                         </div>
-                    </div>
 
-                    <div class="form-row-2">
                         <div class="input-group">
                             <label for="field-category">Categoria</label>
                             <select id="field-category" name="category_id">
@@ -879,7 +1034,7 @@ $balanceTotal = $summary['balance'] ?? 0;
                             </select>
                         </div>
 
-                        <div class="input-group">
+                        <div class="input-group date-group">
                             <label for="field-date">Data</label>
                             <input type="date" id="field-date" name="transaction_date" 
                                    value="<?= $editingTransaction ? $editingTransaction->transaction_date : date('Y-m-d') ?>">

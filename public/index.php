@@ -40,10 +40,9 @@ use App\Models\Transaction;
 use App\Services\GeminiService;
 
 try {
-    // 2. Auto-inicialização do banco de dados (evita Erro 500 em novos deploys no Railway)
-    $dbPath = __DIR__ . '/../database.sqlite';
+    // 2. Auto-inicialização e migração segura do banco de dados
     $initDbScript = __DIR__ . '/../init_db.php';
-    if ((!file_exists($dbPath) || filesize($dbPath) === 0) && file_exists($initDbScript)) {
+    if (file_exists($initDbScript)) {
         require_once $initDbScript;
     }
 
@@ -54,11 +53,32 @@ try {
         $auth->logout();
     }
 
-    // 4. Processa Login
+    // 4. Inicia Login com Google OAuth
+    if (isset($_GET['action']) && $_GET['action'] === 'google_login') {
+        if (AuthController::isGoogleEnabled()) {
+            header('Location: ' . $auth->getGoogleAuthUrl());
+            exit;
+        }
+    }
+
     $error = null;
     $success = null;
     $activeTab = 'login';
 
+    // 5. Processa Retorno (Callback) do Google OAuth
+    if (isset($_GET['action']) && $_GET['action'] === 'google_callback') {
+        if (isset($_GET['error'])) {
+            $error = 'Acesso com Google cancelado ou não autorizado.';
+        } else {
+            $error = $auth->handleGoogleCallback($_GET['code'] ?? '', $_GET['state'] ?? '');
+            if (!$error) {
+                header('Location: index.php');
+                exit;
+            }
+        }
+    }
+
+    // 6. Processa Login Tradicional
     if (isset($_GET['action']) && $_GET['action'] === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $auth->login($_POST['email'] ?? '', $_POST['password'] ?? '');
         if (!$error) {
@@ -67,13 +87,14 @@ try {
         }
     }
 
-    // 5. Processa Cadastro
+    // 7. Processa Cadastro com Confirmação de Senha
     if (isset($_GET['action']) && $_GET['action'] === 'register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $activeTab = 'register';
         $error = $auth->register(
             $_POST['name'] ?? '',
             $_POST['email'] ?? '',
-            $_POST['password'] ?? ''
+            $_POST['password'] ?? '',
+            $_POST['password_confirm'] ?? null
         );
         if (!$error) {
             header('Location: index.php');
@@ -81,8 +102,9 @@ try {
         }
     }
 
-    // 6. Protege o sistema: se não estiver logado, exibe a tela de acesso mobile-first
+    // 8. Protege o sistema: se não estiver logado, exibe a tela de acesso mobile-first
     if (!AuthController::check()) {
+        $googleEnabled = AuthController::isGoogleEnabled();
         require __DIR__ . '/../views/auth/index.php';
         exit;
     }
@@ -92,7 +114,7 @@ try {
     // =========================================================================
     $userId = AuthController::userId();
 
-    // 7. Rota da IA (Análise de documentos/comprovantes)
+    // 9. Rota da IA (Análise de documentos/comprovantes)
     if (isset($_POST['action']) && $_POST['action'] === 'scan_image') {
         header('Content-Type: application/json; charset=utf-8');
         if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
@@ -111,20 +133,20 @@ try {
     $transactionRepo = new TransactionRepository();
     $categoryRepo = new CategoryRepository();
 
-    // 8. Excluir lançamento
+    // 10. Excluir lançamento
     if (isset($_GET['delete'])) {
         $transactionRepo->delete((int)$_GET['delete'], $userId);
         header('Location: index.php');
         exit;
     }
 
-    // 9. Editar lançamento
+    // 11. Editar lançamento
     $editingTransaction = null;
     if (isset($_GET['edit'])) {
         $editingTransaction = $transactionRepo->find((int)$_GET['edit'], $userId);
     }
 
-    // 10. Salvar edição
+    // 12. Salvar edição
     if (isset($_POST['update'])) {
         $transaction = new Transaction(
             (int)$_POST['id'],
@@ -139,7 +161,7 @@ try {
         exit;
     }
 
-    // 11. Adicionar novo lançamento
+    // 13. Adicionar novo lançamento
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['description']) && !isset($_POST['update']) && !isset($_POST['action'])) {
         $transaction = new Transaction(
             null,
@@ -154,13 +176,13 @@ try {
         exit;
     }
 
-    // 12. Filtros e Busca de Dados
+    // 14. Filtros e Busca de Dados
     $filterMonth = $_GET['month'] ?? null;
     $transactions = $transactionRepo->all($userId, $filterMonth);
     $categories = $categoryRepo->all();
     $summary = $transactionRepo->getSummary($userId, $filterMonth);
 
-    // 13. Cálculos para o Dashboard e Gráficos
+    // 15. Cálculos para o Dashboard e Gráficos
     $totalExpense = $summary['expense'] ?? 0;
     $essentialExpense = 0;
     $nonEssentialExpense = 0;
@@ -212,11 +234,10 @@ try {
         $groupedTransactions[$chave][] = $t;
     }
 
-    // 14. Carrega a View Principal
+    // 16. Carrega a View Principal
     require __DIR__ . '/../views/transactions/index.php';
 
 } catch (\Throwable $e) {
-    // Registra o erro real nos logs do Railway e evita tela genérica sem diagnóstico
     error_log('[AINREIS ERROR] ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine());
     http_response_code(500);
     echo '<div style="font-family:sans-serif;background:#09090b;color:#fafafa;padding:24px;min-height:100vh;">';

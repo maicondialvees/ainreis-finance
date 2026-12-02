@@ -1,5 +1,6 @@
 <?php
 $currentTab = $activeTab ?? 'login';
+$showGoogleButton = $googleEnabled ?? false;
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -120,7 +121,7 @@ $currentTab = $activeTab ?? 'login';
             padding: 4px;
             border-radius: 12px;
             border: 1px solid var(--border-color);
-            margin-bottom: 22px;
+            margin-bottom: 20px;
             position: relative;
             z-index: 2;
         }
@@ -143,6 +144,52 @@ $currentTab = $activeTab ?? 'login';
             background-color: var(--bg-elevated);
             color: var(--text-primary);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Botão Google OAuth */
+        .btn-google {
+            width: 100%;
+            min-height: 48px;
+            padding: 0 16px;
+            background-color: #ffffff;
+            color: #18181b !important;
+            -webkit-text-fill-color: #18181b !important;
+            border: 1px solid #e4e4e7;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            font-family: inherit;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: transform 0.15s ease, background-color 0.2s ease;
+        }
+
+        .btn-google:active {
+            transform: scale(0.98);
+            background-color: #f4f4f5;
+        }
+
+        .divider-or {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 18px 0;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .divider-or::before,
+        .divider-or::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
         }
 
         /* Alertas */
@@ -173,7 +220,7 @@ $currentTab = $activeTab ?? 'login';
         .auth-form {
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 15px;
         }
 
         .auth-form[hidden] {
@@ -240,8 +287,23 @@ $currentTab = $activeTab ?? 'login';
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
         }
 
+        input.input-invalid {
+            border-color: var(--accent-red);
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+        }
+
         input::placeholder {
             color: var(--text-muted);
+        }
+
+        .field-hint-error {
+            font-size: 0.76rem;
+            color: #fca5a5;
+            display: none;
+        }
+
+        .field-hint-error.visible {
+            display: block;
         }
 
         .toggle-password {
@@ -288,7 +350,7 @@ $currentTab = $activeTab ?? 'login';
             text-decoration: none;
         }
 
-        /* Botão Principal (com cor e visibilidade blindadas) */
+        /* Botão Principal */
         .btn-submit {
             width: 100%;
             min-height: 50px;
@@ -395,6 +457,19 @@ $currentTab = $activeTab ?? 'login';
                 </button>
             </div>
 
+            <?php if ($showGoogleButton): ?>
+                <a href="?action=google_login" class="btn-google" translate="no">
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.01v3.14C3.05 21.2 7.24 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.01C.37 7.45 0 8.88 0 10.39s.37 2.94 1.01 4.21l4.02-3.14z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.82l4.02 3.14c.98-2.94 3.73-5.21 6.97-5.21z"/>
+                    </svg>
+                    <span>Continuar com Google</span>
+                </a>
+                <div class="divider-or">ou com e-mail</div>
+            <?php endif; ?>
+
             <!-- Formulário de Login -->
             <form id="form-login" class="auth-form" method="POST" action="?action=login" <?= $currentTab !== 'login' ? 'hidden' : '' ?>>
                 <div class="input-group">
@@ -452,6 +527,20 @@ $currentTab = $activeTab ?? 'login';
                     </div>
                 </div>
 
+                <div class="input-group">
+                    <label for="reg-password-confirm">Confirmar Senha</label>
+                    <div class="input-wrapper has-toggle">
+                        <input type="password" id="reg-password-confirm" name="password_confirm" placeholder="Repita a senha digitada" minlength="6" autocomplete="new-password" required>
+                        <button type="button" class="toggle-password" data-input="reg-password-confirm" aria-label="Mostrar ou ocultar confirmação de senha">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </button>
+                    </div>
+                    <span id="password-match-error" class="field-hint-error">As senhas não coincidem.</span>
+                </div>
+
                 <div class="checkbox-group">
                     <input type="checkbox" id="terms" name="terms" required>
                     <label for="terms">
@@ -503,14 +592,45 @@ $currentTab = $activeTab ?? 'login';
                 });
             });
 
-            document.querySelectorAll('.auth-form').forEach(function(form) {
-                form.addEventListener('submit', function() {
-                    const btn = this.querySelector('.btn-submit');
-                    if (btn) {
-                        btn.disabled = true;
-                        btn.textContent = 'Processando...';
-                    }
-                });
+            // Validação em tempo real da confirmação de senha
+            const regPassword = document.getElementById('reg-password');
+            const regPasswordConfirm = document.getElementById('reg-password-confirm');
+            const matchError = document.getElementById('password-match-error');
+
+            function validarSenhasIguais() {
+                if (!regPasswordConfirm.value) {
+                    regPasswordConfirm.classList.remove('input-invalid');
+                    matchError.classList.remove('visible');
+                    return true;
+                }
+                const iguais = regPassword.value === regPasswordConfirm.value;
+                regPasswordConfirm.classList.toggle('input-invalid', !iguais);
+                matchError.classList.toggle('visible', !iguais);
+                return iguais;
+            }
+
+            regPassword.addEventListener('input', validarSenhasIguais);
+            regPasswordConfirm.addEventListener('input', validarSenhasIguais);
+
+            formRegister.addEventListener('submit', function(e) {
+                if (!validarSenhasIguais()) {
+                    e.preventDefault();
+                    regPasswordConfirm.focus();
+                    return;
+                }
+                const btn = this.querySelector('.btn-submit');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Criando conta...';
+                }
+            });
+
+            formLogin.addEventListener('submit', function() {
+                const btn = this.querySelector('.btn-submit');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Entrando...';
+                }
             });
         });
     </script>

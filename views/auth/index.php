@@ -1,5 +1,5 @@
 <?php
-$currentTab =$activeTab ?? 'login';
+$currentTab = $activeTab ?? 'login';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -7,7 +7,7 @@ $currentTab =$activeTab ?? 'login';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="theme-color" content="#09090b">
-    <title>AINREIS VAZOU | Acesso</title>
+    <title>AinReis Finance | Acesso</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -88,37 +88,22 @@ $currentTab =$activeTab ?? 'login';
         }
 
         .brand-title {
-            font-size: 1.5rem;
+            font-size: 1.55rem;
             font-weight: 700;
             letter-spacing: -0.04em;
             color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .brand-badge {
-            font-size: 0.68rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            padding: 3px 8px;
-            border-radius: 999px;
-            background: rgba(16, 185, 129, 0.14);
-            color: var(--accent-emerald);
-            border: 1px solid rgba(16, 185, 129, 0.3);
         }
 
         .brand-subtitle {
             font-size: 0.875rem;
             color: var(--text-secondary);
-            max-width: 310px;
+            max-width: 320px;
         }
 
         /* Card Principal */
         .auth-card {
             width: 100%;
-            background: rgba(18, 18, 21, 0.88);
+            background: rgba(18, 18, 21, 0.92);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
             border: 1px solid var(--border-color);
@@ -127,7 +112,7 @@ $currentTab =$activeTab ?? 'login';
             box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
         }
 
-        /* Segmented Control (Abas estilo iOS/Nubank) */
+        /* Segmented Control (Abas) */
         .tabs-segmented {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -136,10 +121,12 @@ $currentTab =$activeTab ?? 'login';
             border-radius: 12px;
             border: 1px solid var(--border-color);
             margin-bottom: 22px;
+            position: relative;
+            z-index: 2;
         }
 
         .tab-btn {
-            min-height: 42px;
+            min-height: 44px;
             background: transparent;
             border: none;
             border-radius: 9px;
@@ -149,6 +136,7 @@ $currentTab =$activeTab ?? 'login';
             font-family: inherit;
             cursor: pointer;
             transition: all 0.2s ease;
+            user-select: none;
         }
 
         .tab-btn.active {
@@ -183,19 +171,13 @@ $currentTab =$activeTab ?? 'login';
 
         /* Formulários */
         .auth-form {
-            display: none;
+            display: flex;
             flex-direction: column;
             gap: 16px;
         }
 
-        .auth-form.active {
-            display: flex;
-            animation: fadeIn 0.22s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0); }
+        .auth-form[hidden] {
+            display: none !important;
         }
 
         .input-group {
@@ -243,7 +225,7 @@ $currentTab =$activeTab ?? 'login';
             border: 1px solid var(--border-color);
             border-radius: 12px;
             color: var(--text-primary);
-            font-size: 1rem; /* 16px evita zoom automático no iOS */
+            font-size: 1rem;
             font-family: inherit;
             outline: none;
             transition: border-color 0.2s, box-shadow 0.2s;
@@ -277,10 +259,6 @@ $currentTab =$activeTab ?? 'login';
             border-radius: 8px;
         }
 
-        .toggle-password:active {
-            background: rgba(255, 255, 255, 0.06);
-        }
-
         /* Checkbox LGPD */
         .checkbox-group {
             display: flex;
@@ -310,21 +288,27 @@ $currentTab =$activeTab ?? 'login';
             text-decoration: none;
         }
 
-        /* Botão Principal */
+        /* Botão Principal (com cor e visibilidade blindadas) */
         .btn-submit {
             width: 100%;
             min-height: 50px;
             margin-top: 4px;
+            padding: 0 20px;
             background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-            color: #ffffff;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
             border: none;
             border-radius: 12px;
             font-size: 1rem;
             font-weight: 600;
+            line-height: 1.2;
             font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             cursor: pointer;
-            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
             box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+            transition: transform 0.15s ease, opacity 0.2s ease;
         }
 
         .btn-submit:active {
@@ -336,7 +320,7 @@ $currentTab =$activeTab ?? 'login';
             cursor: not-allowed;
         }
 
-        /* Rodapé de Segurança / LGPD */
+        /* Rodapé de Segurança */
         .security-footer {
             display: flex;
             align-items: center;
@@ -353,7 +337,6 @@ $currentTab =$activeTab ?? 'login';
             color: var(--accent-emerald);
         }
 
-        /* Ajustes para Telas Maiores (Tablet / Desktop) */
         @media (min-width: 480px) {
             .auth-card {
                 padding: 32px 28px;
@@ -369,10 +352,8 @@ $currentTab =$activeTab ?? 'login';
     <main class="auth-wrapper">
         <header class="brand-header">
             <div class="brand-logo-row">
-                <img src="logo.png" alt="AINREIS VAZOU Logo">
-                <h1 class="brand-title">
-                    AINREIS <span class="brand-badge">VAZOU</span>
-                </h1>
+                <img src="logo.png" alt="AinReis Finance Logo">
+                <h1 class="brand-title">AinReis Finance</h1>
             </div>
             <p class="brand-subtitle">
                 Envie suas contas. Nossa IA identifica cobranças extras e oportunidades para você economizar.
@@ -402,22 +383,20 @@ $currentTab =$activeTab ?? 'login';
             <?php endif; ?>
 
             <div class="tabs-segmented" role="tablist">
-                <button type="button" role="tab" id="tab-login"
+                <button type="button" role="tab" id="tab-login" data-target="login"
                         class="tab-btn <?= $currentTab === 'login' ? 'active' : '' ?>"
-                        aria-selected="<?= $currentTab === 'login' ? 'true' : 'false' ?>"
-                        onclick="mudarAba('login')">
+                        aria-selected="<?= $currentTab === 'login' ? 'true' : 'false' ?>">
                     Entrar
                 </button>
-                <button type="button" role="tab" id="tab-register"
+                <button type="button" role="tab" id="tab-register" data-target="register"
                         class="tab-btn <?= $currentTab === 'register' ? 'active' : '' ?>"
-                        aria-selected="<?= $currentTab === 'register' ? 'true' : 'false' ?>"
-                        onclick="mudarAba('register')">
+                        aria-selected="<?= $currentTab === 'register' ? 'true' : 'false' ?>">
                     Criar Conta
                 </button>
             </div>
 
             <!-- Formulário de Login -->
-            <form id="form-login" class="auth-form <?= $currentTab === 'login' ? 'active' : '' ?>" method="POST" action="?action=login">
+            <form id="form-login" class="auth-form" method="POST" action="?action=login" <?= $currentTab !== 'login' ? 'hidden' : '' ?>>
                 <div class="input-group">
                     <label for="login-email">E-mail</label>
                     <div class="input-wrapper">
@@ -428,11 +407,11 @@ $currentTab =$activeTab ?? 'login';
                 <div class="input-group">
                     <div class="label-row">
                         <label for="login-password">Senha</label>
-                        <a href="?action=forgot" class="forgot-link" onclick="return avisarRecuperacao(event)">Esqueceu a senha?</a>
+                        <a href="?action=forgot" class="forgot-link">Esqueceu a senha?</a>
                     </div>
                     <div class="input-wrapper has-toggle">
                         <input type="password" id="login-password" name="password" placeholder="Digite sua senha" autocomplete="current-password" required>
-                        <button type="button" class="toggle-password" aria-label="Mostrar ou ocultar senha" onclick="alternarSenha('login-password', this)">
+                        <button type="button" class="toggle-password" data-input="login-password" aria-label="Mostrar ou ocultar senha">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                                 <circle cx="12" cy="12" r="3"></circle>
@@ -441,4 +420,99 @@ $currentTab =$activeTab ?? 'login';
                     </div>
                 </div>
 
-                <button type="submit" class="btn-submit">
+                <button type="submit" class="btn-submit" translate="no">Entrar no Painel</button>
+            </form>
+
+            <!-- Formulário de Cadastro -->
+            <form id="form-register" class="auth-form" method="POST" action="?action=register" <?= $currentTab !== 'register' ? 'hidden' : '' ?>>
+                <div class="input-group">
+                    <label for="reg-name">Nome Completo</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="reg-name" name="name" placeholder="Como quer ser chamado" autocomplete="name" required>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="reg-email">E-mail</label>
+                    <div class="input-wrapper">
+                        <input type="email" id="reg-email" name="email" placeholder="seu@email.com" autocomplete="email" inputmode="email" required>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="reg-password">Senha</label>
+                    <div class="input-wrapper has-toggle">
+                        <input type="password" id="reg-password" name="password" placeholder="Mínimo de 6 caracteres" minlength="6" autocomplete="new-password" required>
+                        <button type="button" class="toggle-password" data-input="reg-password" aria-label="Mostrar ou ocultar senha">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="terms" name="terms" required>
+                    <label for="terms">
+                        Li e concordo com os <a href="#termos">Termos de Uso</a> e a <a href="#privacidade">Política de Privacidade (LGPD)</a>.
+                    </label>
+                </div>
+
+                <button type="submit" class="btn-submit" translate="no">Criar Conta Gratuita</button>
+            </form>
+        </section>
+
+        <footer class="security-footer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>Seus documentos são criptografados. Nunca pedimos senhas bancárias.</span>
+        </footer>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const btnLogin = document.getElementById('tab-login');
+            const btnRegister = document.getElementById('tab-register');
+            const formLogin = document.getElementById('form-login');
+            const formRegister = document.getElementById('form-register');
+
+            function ativarAba(tab) {
+                const isLogin = (tab === 'login');
+                btnLogin.classList.toggle('active', isLogin);
+                btnLogin.setAttribute('aria-selected', isLogin ? 'true' : 'false');
+                formLogin.hidden = !isLogin;
+
+                btnRegister.classList.toggle('active', !isLogin);
+                btnRegister.setAttribute('aria-selected', !isLogin ? 'true' : 'false');
+                formRegister.hidden = isLogin;
+            }
+
+            btnLogin.addEventListener('click', function() { ativarAba('login'); });
+            btnRegister.addEventListener('click', function() { ativarAba('register'); });
+
+            document.querySelectorAll('.toggle-password').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const input = document.getElementById(this.getAttribute('data-input'));
+                    if (!input) return;
+                    const isPass = input.type === 'password';
+                    input.type = isPass ? 'text' : 'password';
+                    this.style.color = isPass ? '#3b82f6' : '#a1a1aa';
+                });
+            });
+
+            document.querySelectorAll('.auth-form').forEach(function(form) {
+                form.addEventListener('submit', function() {
+                    const btn = this.querySelector('.btn-submit');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = 'Processando...';
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

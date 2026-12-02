@@ -11,7 +11,7 @@ $balanceTotal = $summary['balance'] ?? 0;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="theme-color" content="#09090b">
-    <title>AINREIS VAZOU | Painel Financeiro</title>
+    <title>AinReis Finance | Painel Financeiro</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -78,13 +78,13 @@ $balanceTotal = $summary['balance'] ?? 0;
         .brand-box {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
             min-width: 0;
         }
 
         .brand-box img {
-            width: 40px;
-            height: 40px;
+            width: 42px;
+            height: 42px;
             border-radius: 12px;
             object-fit: cover;
             flex-shrink: 0;
@@ -107,19 +107,8 @@ $balanceTotal = $summary['balance'] ?? 0;
             font-size: 1.15rem;
             font-weight: 700;
             letter-spacing: -0.03em;
+            color: var(--text-primary);
             white-space: nowrap;
-        }
-
-        .badge-vazou {
-            font-size: 0.62rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            padding: 2px 6px;
-            border-radius: 999px;
-            background: rgba(16, 185, 129, 0.14);
-            color: var(--accent-emerald);
-            border: 1px solid rgba(16, 185, 129, 0.28);
         }
 
         .greeting-sub {
@@ -136,7 +125,7 @@ $balanceTotal = $summary['balance'] ?? 0;
             justify-content: center;
             gap: 6px;
             min-height: 38px;
-            padding: 0 12px;
+            padding: 0 14px;
             background: rgba(239, 68, 68, 0.1);
             color: #fca5a5;
             border: 1px solid rgba(239, 68, 68, 0.25);
@@ -363,7 +352,7 @@ $balanceTotal = $summary['balance'] ?? 0;
             border: 1px solid var(--border-color);
             border-radius: 12px;
             color: var(--text-primary);
-            font-size: 1rem; /* 16px evita zoom automático no iOS */
+            font-size: 1rem;
             font-family: inherit;
             outline: none;
             transition: border-color 0.2s, box-shadow 0.2s;
@@ -386,12 +375,16 @@ $balanceTotal = $summary['balance'] ?? 0;
             min-height: 48px;
             padding: 12px 20px;
             background: linear-gradient(135deg, var(--accent-blue), var(--accent-blue-dark));
-            color: #ffffff;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
             border: none;
             border-radius: 12px;
             font-size: 0.95rem;
             font-weight: 600;
             font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             cursor: pointer;
             transition: transform 0.15s ease, opacity 0.2s ease;
         }
@@ -568,7 +561,8 @@ $balanceTotal = $summary['balance'] ?? 0;
             gap: 10px;
             padding: 0 22px;
             background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-            color: #ffffff;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
             border: 1px solid rgba(255, 255, 255, 0.15);
             border-radius: 16px;
             font-size: 0.98rem;
@@ -759,11 +753,10 @@ $balanceTotal = $summary['balance'] ?? 0;
         <!-- Cabeçalho -->
         <header class="app-header">
             <div class="brand-box">
-                <img src="logo.png" alt="AINREIS VAZOU Logo">
+                <img src="logo.png" alt="AinReis Finance Logo">
                 <div class="brand-text">
                     <div class="brand-name-row">
-                        <h1>AINREIS</h1>
-                        <span class="badge-vazou">VAZOU</span>
+                        <h1>AinReis Finance</h1>
                     </div>
                     <span class="greeting-sub">Olá, <?= htmlspecialchars($firstName) ?> • <?= date('d/m/Y') ?></span>
                 </div>
@@ -895,7 +888,7 @@ $balanceTotal = $summary['balance'] ?? 0;
                 </div>
                 
                 <div class="form-actions">
-                    <button type="submit" class="btn-primary">
+                    <button type="submit" class="btn-primary" translate="no">
                         <?= $editingTransaction ? 'Salvar Alterações' : 'Salvar Lançamento' ?>
                     </button>
                     <?php if ($editingTransaction): ?>
@@ -974,7 +967,7 @@ $balanceTotal = $summary['balance'] ?? 0;
     </div>
 
     <!-- Botão Principal Flutuante (Mobile-First) -->
-    <button type="button" class="fab" onclick="abrirModalIA()">
+    <button type="button" class="fab" translate="no" onclick="abrirModalIA()">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
             <circle cx="12" cy="13" r="4"></circle>

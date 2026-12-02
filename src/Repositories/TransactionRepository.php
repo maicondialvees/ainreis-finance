@@ -15,19 +15,19 @@ class TransactionRepository
         $this->db = Connection::get();
     }
 
-    // Busca todas as transações (com filtro opcional de mês)
-    public function all(?string $month = null): array
+    // Busca todas as transações DO USUÁRIO LOGADO (com filtro opcional de mês)
+    public function all(int $userId, ?string $month = null): array
     {
         $sql = "
             SELECT t.*, c.name as category_name 
             FROM transactions t
             LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.user_id = :user_id
         ";
-        $params = [];
+        $params = [':user_id' => $userId];
 
         if ($month) {
-            // Filtra onde a data começa com o mês informado (ex: '2026-12%')
-            $sql .= " WHERE t.transaction_date LIKE :month";
+            $sql .= " AND t.transaction_date LIKE :month";
             $params[':month'] = $month . '%';
         }
 
@@ -39,31 +39,28 @@ class TransactionRepository
         
         $transactions = [];
         foreach ($rows as $row) {
-            $transaction = $this->hydrateTransaction($row);
-            $transactions[] = $transaction;
+            $transactions[] = $this->hydrateTransaction($row);
         }
         return $transactions;
     }
 
-    // Busca uma única transação pelo ID (para editar)
-    public function find(int $id): ?Transaction
+    // Busca uma transação específica (garantindo que é do usuário)
+    public function find(int $id, int $userId): ?Transaction
     {
-        $stmt = $this->db->prepare("SELECT * FROM transactions WHERE id = :id");
-        $stmt->execute([':id' => $id]);
+        $stmt = $this->db->prepare("SELECT * FROM transactions WHERE id = :id AND user_id = :user_id");
+        $stmt->execute([':id' => $id, ':user_id' => $userId]);
         $row = $stmt->fetch();
 
-        if (!$row) {
-            return null;
-        }
+        if (!$row) return null;
 
         return $this->hydrateTransaction($row);
     }
 
-    // Salva uma nova transação no banco
-    public function create(Transaction $transaction): bool
+    // Salva uma nova transação atrelada ao usuário
+    public function create(Transaction $transaction, int $userId): bool
     {
-        $sql = "INSERT INTO transactions (description, amount, type, category_id, transaction_date) 
-                VALUES (:description, :amount, :type, :category_id, :transaction_date)";
+        $sql = "INSERT INTO transactions (description, amount, type, category_id, transaction_date, user_id) 
+                VALUES (:description, :amount, :type, :category_id, :transaction_date, :user_id)";
         
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([
@@ -71,17 +68,18 @@ class TransactionRepository
             ':amount' => $transaction->amount,
             ':type' => $transaction->type,
             ':category_id' => $transaction->category_id,
-            ':transaction_date' => $transaction->transaction_date
+            ':transaction_date' => $transaction->transaction_date,
+            ':user_id' => $userId
         ]);
     }
 
-    // Atualiza uma transação existente
-    public function update(Transaction $transaction): bool
+    // Atualiza uma transação (apenas se for do usuário)
+    public function update(Transaction $transaction, int $userId): bool
     {
         $sql = "UPDATE transactions 
                 SET description = :description, amount = :amount, type = :type, 
                     category_id = :category_id, transaction_date = :transaction_date 
-                WHERE id = :id";
+                WHERE id = :id AND user_id = :user_id";
         
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([
@@ -90,26 +88,27 @@ class TransactionRepository
             ':amount' => $transaction->amount,
             ':type' => $transaction->type,
             ':category_id' => $transaction->category_id,
-            ':transaction_date' => $transaction->transaction_date
+            ':transaction_date' => $transaction->transaction_date,
+            ':user_id' => $userId
         ]);
     }
 
-    // Exclui uma transação do banco
-    public function delete(int $id): bool
+    // Exclui uma transação (apenas se for do usuário)
+    public function delete(int $id, int $userId): bool
     {
-        $sql = "DELETE FROM transactions WHERE id = :id";
+        $sql = "DELETE FROM transactions WHERE id = :id AND user_id = :user_id";
         $stmt = $this->db->prepare($sql);
-        return $stmt->execute([':id' => $id]);
+        return $stmt->execute([':id' => $id, ':user_id' => $userId]);
     }
 
-    // Calcula o total de Receitas, Despesas e o Saldo (com filtro de mês opcional)
-    public function getSummary(?string $month = null): array
+    // Calcula o resumo financeiro DO USUÁRIO
+    public function getSummary(int $userId, ?string $month = null): array
     {
-        $sql = "SELECT type, SUM(amount) as total FROM transactions";
-        $params = [];
+        $sql = "SELECT type, SUM(amount) as total FROM transactions WHERE user_id = :user_id";
+        $params = [':user_id' => $userId];
 
         if ($month) {
-            $sql .= " WHERE transaction_date LIKE :month";
+            $sql .= " AND transaction_date LIKE :month";
             $params[':month'] = $month . '%';
         }
 
@@ -123,11 +122,8 @@ class TransactionRepository
         $expense = 0;
 
         foreach ($rows as $row) {
-            if ($row['type'] === 'income') {
-                $income = (float)$row['total'];
-            } else {
-                $expense = (float)$row['total'];
-            }
+            if ($row['type'] === 'income') $income = (float)$row['total'];
+            else $expense = (float)$row['total'];
         }
 
         return [
@@ -137,7 +133,7 @@ class TransactionRepository
         ];
     }
 
-    // Transforma os dados do banco em um Objeto Transaction
+    // Transforma os dados do banco em Objeto
     private function hydrateTransaction(array $row): Transaction
     {
         return new Transaction(

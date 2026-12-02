@@ -60,6 +60,28 @@
             -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }
 
+        /* --- ÁREA DO USUÁRIO --- */
+        .user-area {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .user-info { display: flex; flex-direction: column; text-align: right; }
+        .user-name { font-weight: 600; font-size: 0.95rem; }
+        .user-date { font-size: 0.8rem; color: var(--text-secondary); }
+        .btn-logout {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--accent-red);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            padding: 8px 16px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .btn-logout:hover { background: var(--accent-red); color: white; border-color: var(--accent-red); }
+
         /* --- FILTROS --- */
         .filter-bar {
             display: flex; background-color: var(--bg-surface); padding: 6px;
@@ -218,7 +240,13 @@
                 <img src="logo.png" alt="AinReis Logo">
                 <h1>AinReis Finance</h1>
             </div>
-            <span style="color: var(--text-secondary); font-size: 0.9rem;"><?= date('d/m/Y') ?></span>
+            <div class="user-area">
+                <div class="user-info">
+                    <span class="user-name">Olá, <?= htmlspecialchars($_SESSION['user_name']) ?></span>
+                    <span class="user-date"><?= date('d/m/Y') ?></span>
+                </div>
+                <a href="?action=logout" class="btn-logout">Sair</a>
+            </div>
         </header>
 
         <!-- BARRA DE FILTROS -->
@@ -432,115 +460,69 @@
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        // Dados vindos do PHP para o Gráfico
+        // Gráfico
         const chartLabels = <?= json_encode(array_keys($chartData)) ?>;
         const chartValues = <?= json_encode(array_values($chartData)) ?>;
+        const chartColors = ['#58a6ff', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
 
-        // Cores para o gráfico (seguindo a paleta do sistema)
-        const chartColors = [
-            '#58a6ff', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'
-        ];
-
-        // Verifica se existem dados para não quebrar o gráfico
         if (chartLabels.length > 0) {
             const ctx = document.getElementById('categoryChart').getContext('2d');
             new Chart(ctx, {
                 type: 'doughnut',
                 data: {
                     labels: chartLabels,
-                    datasets: [{
-                        data: chartValues,
-                        backgroundColor: chartColors,
-                        borderWidth: 0,
-                        hoverOffset: 10
-                    }]
+                    datasets: [{ data: chartValues, backgroundColor: chartColors, borderWidth: 0, hoverOffset: 10 }]
                 },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
+                    responsive: true, maintainAspectRatio: false,
                     plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: {
-                                color: '#a1a1a1',
-                                padding: 20,
-                                font: { family: 'Inter', size: 12 }
-                            }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    let label = context.label || '';
-                                    let value = context.raw || 0;
-                                    return ` ${label}: R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
-                                }
-                            }
-                        }
+                        legend: { position: 'bottom', labels: { color: '#a1a1a1', padding: 20, font: { family: 'Inter', size: 12 } } },
+                        tooltip: { callbacks: { label: function(context) { return ` ${context.label}: R$ ${context.raw.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`; } } }
                     },
                     cutout: '75%'
                 }
             });
         }
 
-        // Funções do Modal de IA
-        function abrirModalIA() {
-            document.getElementById('modalIA').style.display = 'flex';
-        }
-
-        function fecharModalIA() {
-            document.getElementById('modalIA').style.display = 'none';
-        }
+        // Modal IA
+        function abrirModalIA() { document.getElementById('modalIA').style.display = 'flex'; }
+        function fecharModalIA() { document.getElementById('modalIA').style.display = 'none'; }
 
         async function simularLeituraIA() {
             const fileInput = document.getElementById('fileInput');
             const file = fileInput.files[0];
             if (!file) return;
 
-            // Muda o texto do botão para indicar processamento
             const uploadBtn = document.querySelector('.upload-area');
             const originalText = uploadBtn.innerHTML;
             uploadBtn.innerHTML = "⏳ A Inteligência Artificial está lendo sua conta...";
             uploadBtn.disabled = true;
 
-            // Prepara o arquivo para envio
             const formData = new FormData();
             formData.append('action', 'scan_image');
             formData.append('image', file);
 
             try {
-                // Envia para o PHP (nossa rota no index.php)
-                const response = await fetch('index.php', {
-                    method: 'POST',
-                    body: formData
-                });
-
+                const response = await fetch('index.php', { method: 'POST', body: formData });
                 const data = await response.json();
 
                 if (data.error) {
                     alert("Ops: " + data.error);
                 } else {
-                    // Preenche o formulário com os dados da IA
                     document.querySelector('input[name="description"]').value = data.description;
                     document.querySelector('input[name="amount"]').value = data.amount;
                     document.querySelector('select[name="type"]').value = data.type;
-                    
-                    // Se a IA retornou uma data, atualiza o campo oculto
-                    if (data.date) {
-                        document.querySelector('input[name="transaction_date"]').value = data.date;
-                    }
-
+                    if (data.date) document.querySelector('input[name="transaction_date"]').value = data.date;
                     alert("✅ Conta lida com sucesso! Confira os dados abaixo e clique em Adicionar.");
                     fecharModalIA();
                 }
-
             } catch (error) {
-                alert("Erro de conexão ao tentar ler a imagem. Verifique o console (F12).");
+                alert("Erro de conexão ao tentar ler a imagem.");
                 console.error(error);
             } finally {
-                // Restaura o botão
                 uploadBtn.innerHTML = originalText;
                 uploadBtn.disabled = false;
-                fileInput.value = ''; // Limpa o input
+                fileInput.value = '';
             }
         }
     </script>

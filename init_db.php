@@ -6,7 +6,7 @@ use App\Database\Connection;
 
 $pdo = Connection::get();
 
-// 1. Tabela de Usuários (preparada também para planos e LGPD do PRD)
+// 1. Tabela de Usuários
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -18,11 +18,12 @@ $pdo->exec("
     );
 ");
 
-// 2. Tabela de Categorias
+// 2. Tabela de Categorias (com coluna 'type' exigida pelo CategoryRepository)
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS categories (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL DEFAULT 'expense',
         is_essential INTEGER NOT NULL DEFAULT 1
     );
 ");
@@ -41,37 +42,48 @@ $pdo->exec("
     );
 ");
 
-// Garante retrocompatibilidade caso o banco local antigo já exista sem user_id
-try {
-    $pdo->exec("ALTER TABLE transactions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;");
-} catch (\Throwable $e) {
-    // Coluna já existe, segue normalmente
+// Migrações seguras caso alguma tabela antiga exista sem colunas novas
+$migrations = [
+    "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free';",
+    "ALTER TABLE categories ADD COLUMN type TEXT NOT NULL DEFAULT 'expense';",
+    "ALTER TABLE categories ADD COLUMN is_essential INTEGER NOT NULL DEFAULT 1;",
+    "ALTER TABLE transactions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;",
+    "ALTER TABLE transactions ADD COLUMN type TEXT NOT NULL DEFAULT 'expense';"
+];
+
+foreach ($migrations as $sql) {
+    try {
+        $pdo->exec($sql);
+    } catch (\Throwable $e) {
+        // Coluna já existe, segue normalmente
+    }
 }
 
-// 4. Popula categorias iniciais alinhadas ao PRD (apenas se estiver vazio)
+// 4. Popula categorias iniciais (apenas se estiver vazio)
 $countCategories = (int) $pdo->query("SELECT COUNT(*) FROM categories")->fetchColumn();
 if ($countCategories === 0) {
     $defaultCategories = [
-        ['Energia elétrica', 1],
-        ['Água e esgoto', 1],
-        ['Internet', 1],
-        ['Telefonia', 1],
-        ['Cartão de crédito', 0],
-        ['Seguros', 1],
-        ['Assinaturas e serviços', 0],
-        ['Outros', 0]
+        ['Energia elétrica', 'expense', 1],
+        ['Água e esgoto', 'expense', 1],
+        ['Internet', 'expense', 1],
+        ['Telefonia', 'expense', 1],
+        ['Cartão de crédito', 'expense', 0],
+        ['Seguros', 'expense', 1],
+        ['Assinaturas e serviços', 'expense', 0],
+        ['Outros', 'expense', 0],
+        ['Salário / Renda Extra', 'income', 1]
     ];
 
-    $stmt = $pdo->prepare("INSERT OR IGNORE INTO categories (name, is_essential) VALUES (:name, :is_essential)");
-    foreach ($defaultCategories as [$name, $isEssential]) {
+    $stmt = $pdo->prepare("INSERT OR IGNORE INTO categories (name, type, is_essential) VALUES (:name, :type, :is_essential)");
+    foreach ($defaultCategories as [$name, $type, $isEssential]) {
         $stmt->execute([
             ':name' => $name,
+            ':type' => $type,
             ':is_essential' => $isEssential
         ]);
     }
 }
 
-// Só exibe mensagem se for rodado manualmente no terminal (evita quebrar header() no navegador)
 if (PHP_SAPI === 'cli') {
-    echo "Banco de dados inicializado e atualizado com sucesso!\n";
+    echo "Banco de dados atualizado com sucesso!\n";
 }

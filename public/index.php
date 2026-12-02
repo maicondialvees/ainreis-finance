@@ -1,21 +1,33 @@
 <?php
 
-// Inicia a sessão para o sistema de login
-session_start();
+// Inicia a sessão de forma segura
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-// Força a leitura manual do .env
+// 1. Carrega .env localmente (no Railway as variáveis vêm direto do sistema)
 $envFile = __DIR__ . '/../.env';
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
-        if (strpos(trim($line), '#') === 0) continue;
+        $line = trim($line);
+        if ($line === '' || strpos($line, '#') === 0) continue;
         $parts = explode('=', $line, 2);
         if (count($parts) === 2) {
             $name = trim($parts[0]);
             $value = trim($parts[1], " \t\n\r\0\x0B\"'");
             $_ENV[$name] = $value;
+            $_SERVER[$name] = $value;
             putenv("$name=$value");
         }
+    }
+}
+
+// Garante que variáveis do Railway ($_SERVER) também estejam acessíveis via $_ENV e getenv()
+foreach ($_SERVER as $key => $val) {
+    if (is_string($val) && !isset($_ENV[$key])) {
+        $_ENV[$key] = $val;
+        putenv("$key=$val");
     }
 }
 
@@ -27,164 +39,188 @@ use App\Repositories\CategoryRepository;
 use App\Models\Transaction;
 use App\Services\GeminiService;
 
-$auth = new AuthController();
+try {
+    // 2. Auto-inicialização do banco de dados (evita Erro 500 em novos deploys no Railway)
+    $dbPath = __DIR__ . '/../database.sqlite';
+    $initDbScript = __DIR__ . '/../init_db.php';
+    if ((!file_exists($dbPath) || filesize($dbPath) === 0) && file_exists($initDbScript)) {
+        require_once $initDbScript;
+    }
 
-// 1. Processa Logout
-if (isset($_GET['action']) && $_GET['action'] === 'logout') {
-    $auth->logout();
-}
+    $auth = new AuthController();
 
-// 2. Processa Login
-$error = null;
-$activeTab = 'login';
+    // 3. Processa Logout
+    if (isset($_GET['action']) && $_GET['action'] === 'logout') {
+        $auth->logout();
+    }
 
-if (isset($_GET['action']) && $_GET['action'] === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $error = $auth->login($_POST['email'], $_POST['password']);
-    if (!$error) {
+    // 4. Processa Login
+    $error = null;
+    $success = null;
+    $activeTab = 'login';
+
+    if (isset($_GET['action']) && $_GET['action'] === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $error = $auth->login($_POST['email'] ?? '', $_POST['password'] ?? '');
+        if (!$error) {
+            header('Location: index.php');
+            exit;
+        }
+    }
+
+    // 5. Processa Cadastro
+    if (isset($_GET['action']) && $_GET['action'] === 'register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $activeTab = 'register';
+        $error = $auth->register(
+            $_POST['name'] ?? '',
+            $_POST['email'] ?? '',
+            $_POST['password'] ?? ''
+        );
+        if (!$error) {
+            header('Location: index.php');
+            exit;
+        }
+    }
+
+    // 6. Protege o sistema: se não estiver logado, exibe a tela de acesso mobile-first
+    if (!AuthController::check()) {
+        require __DIR__ . '/../views/auth/index.php';
+        exit;
+    }
+
+    // =========================================================================
+    // ÁREA LOGADA
+    // =========================================================================
+    $userId = AuthController::userId();
+
+    // 7. Rota da IA (Análise de documentos/comprovantes)
+    if (isset($_POST['action']) && $_POST['action'] === 'scan_image') {
+        header('Content-Type: application/json; charset=utf-8');
+        if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+            $tempFile = $_FILES['image']['tmp_name'];
+            $aiService = new GeminiService();
+            $result = $aiService->analyzeReceipt($tempFile);
+            echo json_encode($result);
+            exit;
+        } else {
+            http_response_code(400);
+            echo json_encode(['error' => 'Nenhum arquivo válido foi enviado.']);
+            exit;
+        }
+    }
+
+    $transactionRepo = new TransactionRepository();
+    $categoryRepo = new CategoryRepository();
+
+    // 8. Excluir lançamento
+    if (isset($_GET['delete'])) {
+        $transactionRepo->delete((int)$_GET['delete'], $userId);
         header('Location: index.php');
         exit;
     }
-}
 
-// 3. Processa Cadastro
-if (isset($_GET['action']) && $_GET['action'] === 'register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $activeTab = 'register';
-    $error = $auth->register($_POST['name'], $_POST['email'], $_POST['password']);
-    if (!$error) {
+    // 9. Editar lançamento
+    $editingTransaction = null;
+    if (isset($_GET['edit'])) {
+        $editingTransaction = $transactionRepo->find((int)$_GET['edit'], $userId);
+    }
+
+    // 10. Salvar edição
+    if (isset($_POST['update'])) {
+        $transaction = new Transaction(
+            (int)$_POST['id'],
+            trim($_POST['description'] ?? ''),
+            (float)str_replace(',', '.', $_POST['amount'] ?? '0'),
+            $_POST['type'] ?? 'expense',
+            !empty($_POST['category_id']) ? (int)$_POST['category_id'] : null,
+            $_POST['transaction_date'] ?? date('Y-m-d')
+        );
+        $transactionRepo->update($transaction, $userId);
         header('Location: index.php');
         exit;
     }
-}
 
-// 4. Protege o sistema: se não estiver logado, mostra a tela de login
-if (!AuthController::check()) {
-    require __DIR__ . '/../views/auth/index.php';
-    exit;
-}
-
-// A PARTIR DAQUI, O USUÁRIO ESTÁ LOGADO
-$userId = AuthController::userId();
-
-// 5. Rota da IA
-if (isset($_POST['action']) && $_POST['action'] === 'scan_image') {
-    if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-        $tempFile = $_FILES['image']['tmp_name'];
-        $aiService = new GeminiService();
-        $result = $aiService->analyzeReceipt($tempFile);
-        
-        header('Content-Type: application/json');
-        echo json_encode($result);
-        exit;
-    } else {
-        header('Content-Type: application/json');
-        echo json_encode(['error' => 'Nenhuma imagem enviada.']);
+    // 11. Adicionar novo lançamento
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['description']) && !isset($_POST['update']) && !isset($_POST['action'])) {
+        $transaction = new Transaction(
+            null,
+            trim($_POST['description']),
+            (float)str_replace(',', '.', $_POST['amount'] ?? '0'),
+            $_POST['type'] ?? 'expense',
+            !empty($_POST['category_id']) ? (int)$_POST['category_id'] : null,
+            $_POST['transaction_date'] ?? date('Y-m-d')
+        );
+        $transactionRepo->create($transaction, $userId);
+        header('Location: index.php');
         exit;
     }
-}
 
-$transactionRepo = new TransactionRepository();
-$categoryRepo = new CategoryRepository();
+    // 12. Filtros e Busca de Dados
+    $filterMonth = $_GET['month'] ?? null;
+    $transactions = $transactionRepo->all($userId, $filterMonth);
+    $categories = $categoryRepo->all();
+    $summary = $transactionRepo->getSummary($userId, $filterMonth);
 
-// 6. Excluir transação
-if (isset($_GET['delete'])) {
-    $transactionRepo->delete((int)$_GET['delete'], $userId);
-    header('Location: index.php');
-    exit;
-}
+    // 13. Cálculos para o Dashboard e Gráficos
+    $totalExpense = $summary['expense'] ?? 0;
+    $essentialExpense = 0;
+    $nonEssentialExpense = 0;
 
-// 7. Editar transação
-$editingTransaction = null;
-if (isset($_GET['edit'])) {
-    $editingTransaction = $transactionRepo->find((int)$_GET['edit'], $userId);
-}
-
-// 8. Salvar edição
-if (isset($_POST['update'])) {
-    $transaction = new Transaction(
-        (int)$_POST['id'],
-        trim($_POST['description']),
-        (float)str_replace(',', '.', $_POST['amount']),
-        $_POST['type'],
-        !empty($_POST['category_id']) ? (int)$_POST['category_id'] : null,
-        $_POST['transaction_date'] ?? date('Y-m-d')
-    );
-    $transactionRepo->update($transaction, $userId);
-    header('Location: index.php');
-    exit;
-}
-
-// 9. Adicionar nova transação
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['description']) && !isset($_POST['update']) && !isset($_POST['action'])) {
-    $transaction = new Transaction(
-        null,
-        trim($_POST['description']),
-        (float)str_replace(',', '.', $_POST['amount']),
-        $_POST['type'],
-        !empty($_POST['category_id']) ? (int)$_POST['category_id'] : null,
-        $_POST['transaction_date'] ?? date('Y-m-d')
-    );
-    $transactionRepo->create($transaction, $userId);
-    header('Location: index.php');
-    exit;
-}
-
-// 10. Filtros e Busca de Dados
-$filterMonth = $_GET['month'] ?? null; 
-$transactions = $transactionRepo->all($userId, $filterMonth);
-$categories = $categoryRepo->all();
-$summary = $transactionRepo->getSummary($userId, $filterMonth);
-
-// 11. Cálculos para o Dashboard e Gráficos
-$totalExpense = $summary['expense'];
-$essentialExpense = 0;
-$nonEssentialExpense = 0;
-
-foreach ($transactions as $t) {
-    if ($t->type === 'expense') {
-        $isEssential = true;
-        foreach ($categories as $cat) {
-            if ($cat->id == $t->category_id) {
-                $isEssential = $cat->is_essential;
-                break;
+    foreach ($transactions as $t) {
+        if ($t->type === 'expense') {
+            $isEssential = true;
+            foreach ($categories as $cat) {
+                if ($cat->id == $t->category_id) {
+                    $isEssential = $cat->is_essential;
+                    break;
+                }
             }
+
+            if ($isEssential) $essentialExpense += $t->amount;
+            else $nonEssentialExpense += $t->amount;
         }
-
-        if ($isEssential) $essentialExpense += $t->amount;
-        else $nonEssentialExpense += $t->amount;
     }
-}
 
-$essentialPercent = $totalExpense > 0 ? round(($essentialExpense / $totalExpense) * 100) : 0;
-$nonEssentialPercent = $totalExpense > 0 ? round(($nonEssentialExpense / $totalExpense) * 100) : 0;
+    $essentialPercent = $totalExpense > 0 ? round(($essentialExpense / $totalExpense) * 100) : 0;
+    $nonEssentialPercent = $totalExpense > 0 ? round(($nonEssentialExpense / $totalExpense) * 100) : 0;
 
-$chartData = [];
-foreach ($transactions as $t) {
-    if ($t->type === 'expense') {
-        $catName = 'Sem Categoria';
-        foreach ($categories as $cat) {
-            if ($cat->id == $t->category_id) {
-                $catName = $cat->name;
-                break;
+    $chartData = [];
+    foreach ($transactions as $t) {
+        if ($t->type === 'expense') {
+            $catName = 'Sem Categoria';
+            foreach ($categories as $cat) {
+                if ($cat->id == $t->category_id) {
+                    $catName = $cat->name;
+                    break;
+                }
             }
+            if (!isset($chartData[$catName])) $chartData[$catName] = 0;
+            $chartData[$catName] += $t->amount;
         }
-        if (!isset($chartData[$catName])) $chartData[$catName] = 0;
-        $chartData[$catName] += $t->amount;
     }
-}
 
-$groupedTransactions = [];
-foreach ($transactions as $t) {
+    $groupedTransactions = [];
     $meses = [
         'January' => 'Janeiro', 'February' => 'Fevereiro', 'March' => 'Março',
         'April' => 'Abril', 'May' => 'Maio', 'June' => 'Junho',
         'July' => 'Julho', 'August' => 'Agosto', 'September' => 'Setembro',
         'October' => 'Outubro', 'November' => 'Novembro', 'December' => 'Dezembro'
     ];
-    $mes = date('F', strtotime($t->transaction_date));
-    $ano = date('Y', strtotime($t->transaction_date));
-    $chave = $meses[$mes] . ' de ' . $ano;
-    $groupedTransactions[$chave][] = $t;
-}
+    foreach ($transactions as $t) {
+        $mes = date('F', strtotime($t->transaction_date));
+        $ano = date('Y', strtotime($t->transaction_date));
+        $chave = ($meses[$mes] ?? $mes) . ' de ' . $ano;
+        $groupedTransactions[$chave][] = $t;
+    }
 
-// 12. Carrega a View
-require __DIR__ . '/../views/transactions/index.php';
+    // 14. Carrega a View Principal
+    require __DIR__ . '/../views/transactions/index.php';
+
+} catch (\Throwable $e) {
+    // Registra o erro real nos logs do Railway e evita tela genérica sem diagnóstico
+    error_log('[AINREIS ERROR] ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine());
+    http_response_code(500);
+    echo '<div style="font-family:sans-serif;background:#09090b;color:#fafafa;padding:24px;min-height:100vh;">';
+    echo '<h2 style="color:#ef4444;margin-bottom:8px;">Erro interno no servidor</h2>';
+    echo '<p style="color:#a1a1aa;font-size:14px;">' . htmlspecialchars($e->getMessage()) . '</p>';
+    echo '</div>';
+}
